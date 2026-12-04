@@ -13,7 +13,7 @@ export const accommodations = Object.entries(roomUrls).map(([id, airbnbUrl]) => 
   airbnbUrl,
 }));
 
-export const contactEndpoint: string | null = null;
+export const contactEndpoint = './contacto.php';
 export const websiteUrl: string | null = null;
 
 export function getBookingUrl(value: string | null): string | null {

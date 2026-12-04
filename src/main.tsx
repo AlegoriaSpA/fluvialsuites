@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowRight, ArrowUpRight, Globe, Mail, Waves } from 'lucide-react';
 import { accommodations, contactEndpoint, getBookingUrl, websiteUrl } from './site';
@@ -11,6 +11,34 @@ const logoUrl = import.meta.glob<string>('./logo.png', {
 })['./logo.png'];
 
 function App() {
+  const [sending, setSending] = useState(false);
+  const [contactMessage, setContactMessage] = useState('');
+
+  async function submitContact(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sending) return;
+    const form = event.currentTarget;
+    const payload = Object.fromEntries(new FormData(form));
+    setSending(true);
+    setContactMessage('');
+
+    try {
+      const response = await fetch(contactEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (typeof result.message !== 'string') throw new Error('Invalid contact response');
+      if (response.ok) form.reset();
+      setContactMessage(result.message);
+    } catch {
+      setContactMessage('No pudimos confirmar el envío. Intenta nuevamente más tarde.');
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <div className="page">
       <header className="site-header">
@@ -83,19 +111,18 @@ function App() {
         </section>
         <section className="contact" id="contacto" aria-labelledby="contact-title" tabIndex={-1}>
           <h2 id="contact-title">Formulario de contacto</h2>
-          <form className="contact-form" method="post" action={contactEndpoint ?? undefined} onSubmit={(event) => {
-            if (!contactEndpoint) event.preventDefault();
-          }}>
+          <form className="contact-form" method="post" action={contactEndpoint} onSubmit={submitContact} aria-busy={sending}>
             <label>Nombre<input name="nombre" autoComplete="name" required maxLength={120} /></label>
-            <label>Correo electrónico<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
+            <label>Correo electrónico<input name="email" type="email" autoComplete="email" required maxLength={254} pattern={String.raw`[^@\s]+@[^@\s]+\.[^@\s]+`} /></label>
             <label>Teléfono (opcional)<input name="telefono" type="tel" autoComplete="tel" maxLength={32} /></label>
             <label>Habitación (opcional)<select name="habitacion" defaultValue="">
               <option value="">Sin preferencia</option>
               {accommodations.map(({ id }) => <option key={id} value={id}>Habitación {id}</option>)}
             </select></label>
             <label>Mensaje<textarea name="mensaje" rows={4} required maxLength={1500} /></label>
-            {!contactEndpoint && <p>Envío de mensajes aún no disponible.</p>}
-            <button type="submit" disabled={!contactEndpoint}>Enviar mensaje</button>
+            <div hidden><label>Empresa<input name="empresa" autoComplete="off" tabIndex={-1} /></label></div>
+            <button type="submit" disabled={sending}>{sending ? 'Enviando…' : 'Enviar mensaje'}</button>
+            <div role="status">{contactMessage && <p>{contactMessage}</p>}</div>
           </form>
         </section>
       </main>
